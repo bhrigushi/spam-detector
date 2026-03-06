@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Spam Detector — ML Project</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131f;
+    --surface2: #1a1a2e;
+    --spam: #ff4757;
+    --ham: #2ed573;
+    --accent: #a78bfa;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --border: rgba(255,255,255,0.07);
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 2rem;
+    position: relative; overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    z-index: 0;
+  }
+  .orb {
+    position: fixed; border-radius: 50%;
+    filter: blur(120px); opacity: 0.1; z-index: 0;
+    animation: drift 10s ease-in-out infinite alternate;
+  }
+  .orb1 { width: 500px; height: 500px; background: var(--accent); top: -150px; left: -150px; }
+  .orb2 { width: 400px; height: 400px; background: var(--spam); bottom: -100px; right: -100px; animation-delay: -5s; }
+  @keyframes drift { from { transform: translate(0,0); } to { transform: translate(40px, 25px); } }
+
+  .container {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 680px;
+    display: flex; flex-direction: column; gap: 28px;
+  }
+
+  /* Header */
+  .header { text-align: center; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(167,139,250,0.1);
+    border: 1px solid rgba(167,139,250,0.25);
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+  .badge::before { content: '◉'; font-size: 0.5rem; }
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 4rem;
+    letter-spacing: 0.08em;
+    background: linear-gradient(135deg, #fff 30%, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1;
+    margin-bottom: 10px;
+  }
+  .subtitle { color: var(--muted); font-size: 0.85rem; line-height: 1.6; }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+  }
+
+  /* Form */
+  .form-label {
+    display: block;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    padding: 14px 16px;
+    resize: vertical;
+    min-height: 130px;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+  textarea:focus { border-color: rgba(167,139,250,0.5); }
+  textarea::placeholder { color: var(--muted); }
+
+  .btn-analyze {
+    width: 100%;
+    margin-top: 14px;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent), #7c3aed);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(124,58,237,0.4); }
+  .btn-analyze:active { transform: translateY(0); }
+
+  /* Result */
+  .result-card {
+    border-radius: 14px;
+    padding: 24px 28px;
+    border: 1px solid;
+    animation: slideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .result-card.spam {
+    background: rgba(255,71,87,0.08);
+    border-color: rgba(255,71,87,0.3);
+  }
+  .result-card.ham {
+    background: rgba(46,213,115,0.08);
+    border-color: rgba(46,213,115,0.3);
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(16px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .result-top { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .result-icon { font-size: 2.2rem; }
+  .result-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 0.1em;
+    line-height: 1;
+  }
+  .result-card.spam .result-label { color: var(--spam); }
+  .result-card.ham .result-label { color: var(--ham); }
+  .result-desc { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+  /* Confidence bar */
+  .conf-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex; justify-content: space-between;
+  }
+  .conf-bar {
+    height: 6px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .conf-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .result-card.spam .conf-fill { background: linear-gradient(90deg, var(--spam), #ff6b81); }
+  .result-card.ham .conf-fill { background: linear-gradient(90deg, var(--ham), #7bed9f); }
+
+  /* How it works */
+  .how-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    margin-top: 4px;
+  }
+  .how-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .how-icon { font-size: 1.5rem; margin-bottom: 8px; }
+  .how-title { font-size: 0.72rem; font-weight: 600; margin-bottom: 4px; }
+  .how-desc { font-size: 0.65rem; color: var(--muted); line-height: 1.5; }
+
+  .section-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  /* Try these */
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; }
+  .example-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 0.7rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'Inter', sans-serif;
+  }
+  .example-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .example-btn.spam-ex:hover { border-color: rgba(255,71,87,0.4); color: var(--spam); }
+  .example-btn.ham-ex:hover { border-color: rgba(46,213,115,0.4); color: var(--ham); }
+
+  footer {
+    text-align: center;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  footer span { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="container">
+  <div class="header">
+    <div class="badge">ML Project · NLP · Naive Bayes</div>
+    <h1>SPAM DETECTOR</h1>
+    <p class="subtitle">Paste any email or message below — the model will classify it using Natural Language Processing and TF-IDF vectorization.</p>
+  </div>
+
+  <!-- Input Card -->
+  <div class="card">
+    <label class="form-label" for="message">Enter message or email text</label>
+    <form method="POST">
+      {% csrf_token %}
+      <textarea
+        id="message"
+        name="message"
+        placeholder="Paste your email or message here... e.g. 'Congratulations! You have won a $1000 prize. Click here to claim now!'"
+      >{{ message }}</textarea>
+      <button type="submit" class="btn-analyze">🔍 &nbsp; Analyze Message</button>
+    </form>
+  </div>
+
+  <!-- Result -->
+  {% if result %}
+  <div class="result-card {% if is_spam %}spam{% else %}ham{% endif %}">
+    <div class="result-top">
+      <div class="result-icon">{% if is_spam %}🚨{% else %}✅{% endif %}</div>
+      <div>
+        <div class="result-label">{{ result }}</div>
+        <div class="result-desc">
+          {% if is_spam %}This message contains spam-like patterns.{% else %}This message looks legitimate.{% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="conf-label">
+      <span>Model Confidence</span>
+      <span>{{ confidence }}%</span>
+    </div>
+    <div class="conf-bar">
+      <div class="conf-fill" style="width: {{ confidence }}%"></div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Try these examples -->
+  <div class="card">
+    <div class="section-label">Try these examples</div>
+    <div class="examples">
+      <button class="example-btn spam-ex" onclick="fillExample('Congratulations! You have won a $1000 Walmart gift card. Click here to claim your prize now!')">🚨 Prize Winner</button>
+      <button class="example-btn spam-ex" onclick="fillExample('URGENT: Your account has been compromised. Verify your details immediately to avoid suspension.')">🚨 Urgent Alert</button>
+      <button class="example-btn spam-ex" onclick="fillExample('Make $500 a day working from home! No experience needed. Limited spots available.')">🚨 Work from Home</button>
+      <button class="example-btn ham-ex" onclick="fillExample('Hey, are you free to catch up this weekend? Let me know what works for you.')">✅ Casual Message</button>
+      <button class="example-btn ham-ex" onclick="fillExample('Please find attached the meeting agenda for tomorrow. Let me know if you have any questions.')">✅ Work Email</button>
+      <button class="example-btn ham-ex" onclick="fillExample('Can you send me the notes from today\'s lecture? I missed the last 10 minutes.')">✅ Study Message</button>
+    </div>
+  </div>
+
+  <!-- How it works -->
+  <div class="card">
+    <div class="section-label">How it works</div>
+    <div class="how-grid">
+      <div class="how-item">
+        <div class="how-icon">📝</div>
+        <div class="how-title">Text Input</div>
+        <div class="how-desc">Your message is cleaned and tokenized into words</div>
+      </div>
+      <div class="how-item">
+        <div class="how-icon">🔢</div>
+        <div class="how-title">TF-IDF</div>
+        <div class="how-desc">Words are converted to numerical vectors using TF-IDF scoring</div>
+      </div>
+      <div class="how-item">
+        <div class="how-icon">🤖</div>
+        <div class="how-title">Naive Bayes</div>
+        <div class="how-desc">Classifier predicts spam or ham with a confidence score</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Built by <span>Bhrigushi Sharma</span> · Django + scikit-learn · NLP Project</footer>
+</div>
+
+<script>
+  function fillExample(text) {
+    document.getElementById('message').value = text;
+    document.getElementById('message').focus();
+  }
+</script>
+</body>
+</html>
